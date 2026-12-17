@@ -1,4 +1,24 @@
 <!DOCTYPE html>
+{# ==========================================================================
+   templates/index.html
+   --------------------------------------------------------------------------
+   Page unique de l'application, rendue par Flask avec render_template().
+
+   Variables Jinja reçues depuis app.py :
+     - error         : message d'erreur éventuel
+     - original_text : texte source (fichier importé ou texte collé)
+     - filename      : nom du fichier importé
+     - percentage    : longueur du résumé (10 à 80)
+     - summary       : résumé généré (texte Markdown)
+     - summary_html  : le même résumé déjà converti en HTML (| safe)
+
+   Structure de la page :
+     1. barre supérieure (logo + thème)
+     2. bandeau « hero » de présentation
+     3. formulaire : document (étape 1) + paramètres (étape 2)
+     4. résultat (étape 3), affiché seulement si un résumé existe
+     5. écran de chargement + script JavaScript
+   ========================================================================== #}
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
@@ -7,7 +27,9 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
 <body>
-    <!-- Bibliothèque d'icônes SVG (style Lucide, traits cohérents) -->
+    {# Bibliothèque d'icônes SVG (style Lucide, traits cohérents).
+       Chaque <symbol> est défini une fois puis réutilisé dans la page
+       avec <use href="#i-nom"/>. #}
     <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
         <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h6"/></symbol>
         <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
@@ -31,6 +53,7 @@
     </svg>
 
     <div class="app-shell">
+        {# ---------- Barre supérieure : logo + bascule de thème ---------- #}
         <header class="topbar">
             <a class="brand" href="/" aria-label="SmartSummarizer AI — Accueil">
                 <span class="brand-icon"><svg class="icon"><use href="#i-file"/></svg></span>
@@ -44,6 +67,7 @@
             </div>
         </header>
 
+        {# ---------- Bandeau de présentation ---------- #}
         <section class="hero">
             <div class="hero-content">
                 <span class="eyebrow"><svg class="icon icon-sm"><use href="#i-sparkles"/></svg> L'IA au service de vos documents</span>
@@ -58,11 +82,18 @@
         </section>
 
         <main class="container">
+            {# Message d'erreur renvoyé par Flask, s'il y en a un. #}
             {% if error %}
             <div class="alert" role="alert">{{ error }}</div>
             {% endif %}
 
+            {# ============================================================
+               FORMULAIRE PRINCIPAL
+               method="POST" + enctype="multipart/form-data" : indispensable
+               pour envoyer un fichier avec les autres champs.
+               ============================================================ #}
             <form class="workspace" method="POST" enctype="multipart/form-data" id="summaryForm">
+                {# ---------- ÉTAPE 1 : le document source ---------- #}
                 <section class="panel source-panel">
                     <span class="step"><svg class="icon icon-sm"><use href="#i-file"/></svg> Étape 1</span>
                     <div class="section-heading">
@@ -70,20 +101,25 @@
                         <span class="muted">PDF · DOCX · TXT</span>
                     </div>
 
+                    {# Zone d'import : le <label> est relié à l'input par for="document",
+                       donc cliquer dessus ouvre la boîte de dialogue de fichier. #}
                     <label class="upload-zone" for="document">
                         <span class="upload-copy">
                             <strong>Choisissez un fichier à importer</strong>
                             <span>ou glissez-déposez votre document ici</span>
                             <small>Taille maximale : 20 Mo <svg class="icon icon-xs"><use href="#i-info"/></svg></small>
                         </span>
+                        {# accept limite la sélection aux formats autorisés #}
                         <input type="file" id="document" name="document" accept=".pdf,.docx,.txt">
                     </label>
                     <p class="file-name" id="fileName">
                         {% if filename %}Fichier sélectionné : {{ filename }}{% else %}Aucun fichier sélectionné{% endif %}
                     </p>
 
+                    {# Alternative au fichier : saisie directe du texte. #}
                     <div class="separator"><span>ou collez votre texte</span></div>
                     <label class="field-label" for="sourceText"><svg class="icon icon-sm"><use href="#i-pencil"/></svg> Texte à résumer</label>
+                    {# original_text est réinjecté après l'envoi pour ne pas perdre le texte #}
                     <textarea id="sourceText" name="text" rows="7" placeholder="Collez ici le contenu de votre document...">{{ original_text }}</textarea>
                     <div class="textarea-footer">
                         <span><svg class="icon icon-xs"><use href="#i-info"/></svg> Vous pouvez importer un fichier ou saisir directement votre texte.</span>
@@ -91,6 +127,7 @@
                     </div>
                 </section>
 
+                {# ---------- ÉTAPE 2 : paramètres ---------- #}
                 <section class="panel settings-panel">
                     <span class="step"><svg class="icon icon-sm"><use href="#i-settings"/></svg> Étape 2</span>
                     <div class="section-heading">
@@ -101,9 +138,11 @@
                         <label class="field-label" for="percentage"><svg class="icon icon-sm"><use href="#i-sliders"/></svg> Longueur souhaitée</label>
                         <strong><span id="percentageValue">{{ percentage }}</span>%</strong>
                     </div>
+                    {# Curseur : min 10 %, max 80 %, pas de 5 % #}
                     <input type="range" id="percentage" name="percentage" min="10" max="80" step="5" value="{{ percentage }}">
                     <div class="range-labels"><span>Résumé court</span><span>Résumé détaillé</span></div>
                     <div class="presets">
+                        {# Boutons rapides 20, 30, 40, 50, 60 % #}
                         {% for value in [20, 30, 40, 50, 60] %}
                         <button class="preset {% if percentage == value %}active{% endif %}" type="button" data-value="{{ value }}">
                             <span class="preset-value">{{ value }}%</span><svg class="icon icon-xs preset-check"><use href="#i-check"/></svg>
@@ -118,6 +157,7 @@
                 </section>
             </form>
 
+            {# ---------- ÉTAPE 3 : résultat (uniquement si un résumé existe) ---------- #}
             {% if summary %}
             <section class="panel result-panel" id="result">
                 <span class="step"><svg class="icon icon-sm"><use href="#i-check-circle"/></svg> Étape 3</span>
@@ -125,6 +165,8 @@
                     <h2>Votre résumé</h2>
                     <span class="result-tag">Résumé généré</span>
                 </div>
+                {# summary_html est déjà du HTML de confiance produit par notre
+                   renderer : le filtre | safe empêche Jinja de l'échapper. #}
                 <div class="summary-formatted" id="summaryFormatted">{{ summary_html | safe }}</div>
                 <p class="karaoke-status" id="karaokeStatus" hidden></p>
                 <label class="field-label" for="summaryText">Vous pouvez modifier le contenu avant de l'écouter ou de le copier. Le format ci-dessus se met à jour automatiquement.</label>
@@ -136,6 +178,7 @@
                 </div>
                 <div class="audio-status" id="audioLoading" hidden>Génération de la voix française en cours...</div>
                 <p class="audio-error" id="audioError" role="alert"></p>
+                {# Lecteur audio : sa source sera remplie en JavaScript après l'appel à /generate-audio #}
                 <audio id="summaryAudio" controls hidden></audio>
             </section>
             {% endif %}
@@ -146,6 +189,7 @@
         </footer>
     </div>
 
+    {# ---------- Écran de chargement affiché pendant le traitement ---- #}
     <div class="loading-overlay" id="loadingOverlay" hidden role="status" aria-live="polite">
         <div class="loading-card">
             <div class="loading-spinner" aria-hidden="true"></div>
@@ -159,6 +203,7 @@
         </div>
     </div>
 
+    {# Script en fin de page : le DOM est déjà chargé quand il s'exécute. #}
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

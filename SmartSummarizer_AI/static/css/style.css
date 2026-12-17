@@ -1,15 +1,47 @@
+/* ==========================================================================
+   static/css/style.css
+   --------------------------------------------------------------------------
+   Feuille de style unique de l'application.
+
+   Organisation du fichier :
+     1. Variables de couleurs et réglages de base
+     2. Icônes SVG
+     3. Fond de page et conteneur principal
+     4. Barre supérieure
+     5. Bandeau « hero »
+     6. Cartes / panneaux et formulaire
+     7. Zone de résultat (résumé formaté, karaoké, audio)
+     8. Écran de chargement
+     9. Pied de page, thème sombre et responsive
+
+   Technique : CSS moderne (variables, flexbox, grid, clamp, dégradés).
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   1) VARIABLES ET RÉGLAGES DE BASE
+   Les variables (--nom) centralisent la palette : on les réutilise partout
+   avec var(--nom), ce qui facilite un changement de thème.
+   -------------------------------------------------------------------------- */
 :root {
-    --ink: #16162a;
-    --muted: #8589a3;
-    --purple: #6f3ff0;
+    --ink: #16162a;          /* couleur du texte principal */
+    --muted: #8589a3;        /* texte secondaire gris */
+    --purple: #6f3ff0;       /* violet principal de la marque */
     --purple-dark: #5326d6;
     --purple-light: #efe9ff;
-    --line: #e9e7f2;
-    --surface: #ffffff;
+    --line: #e9e7f2;         /* bordures discrètes */
+    --surface: #ffffff;      /* fond des cartes */
     --background: #ddd8f5;
 }
+/* box-sizing: border-box => la largeur inclut bordures et padding. */
 * { box-sizing: border-box; }
+/* Défilement fluide lors des scrollIntoView (karaoké). */
 html { scroll-behavior: smooth; }
+
+/* --------------------------------------------------------------------------
+   2) ICÔNES SVG
+   Le sprite est masqué ; chaque icône hérite de la taille et de la couleur
+   du texte environnant.
+   -------------------------------------------------------------------------- */
 .icon-sprite { display: none; }
 .icon {
     width: 16px; height: 16px; flex: none;
@@ -19,10 +51,16 @@ html { scroll-behavior: smooth; }
 }
 .icon-sm { width: 14px; height: 14px; }
 .icon-xs { width: 12px; height: 12px; }
+/* La coche des boutons prédéfinis n'apparaît que sur le bouton actif. */
 .preset-check { display: none; }
 .preset.active .preset-check { display: inline-block; }
+
+/* --------------------------------------------------------------------------
+   3) FOND DE PAGE ET CONTENEUR
+   -------------------------------------------------------------------------- */
 body {
     margin: 0;
+    /* Fond en deux couches : un halo radial + un dégradé linéaire. */
     background:
         radial-gradient(ellipse at 50% 120%, #c9bef2 0%, transparent 60%),
         linear-gradient(160deg, #e6e1f8 0%, #ded8f6 55%, #cfc6f0 100%);
@@ -32,6 +70,7 @@ body {
     padding: 22px 22px 0;
 }
 button, input, textarea { font: inherit; }
+/* Conteneur général : largeur max 1240 px, centré, coins arrondis. */
 .app-shell {
     width: min(1240px, 100%); margin: 0 auto;
     background: #f5f3ff;
@@ -42,7 +81,9 @@ button, input, textarea { font: inherit; }
     position: relative;
 }
 
-/* ---------- Barre supérieure ---------- */
+/* --------------------------------------------------------------------------
+   4) BARRE SUPÉRIEURE
+   -------------------------------------------------------------------------- */
 .topbar {
     height: 54px; padding: 0 12px;
     background: #fff; border-radius: 16px;
@@ -63,20 +104,26 @@ button, input, textarea { font: inherit; }
     padding: 8px 14px; font-size: 11px; font-weight: 700;
     display: inline-flex; align-items: center; gap: 6px;
 }
+/* Bouton de bascule de thème. */
 .theme-toggle {
     width: 36px; height: 36px; border-radius: 11px; border: 1px solid #ece8f8;
     background: #fff; color: var(--purple); cursor: pointer; display: grid; place-items: center;
 }
 .theme-toggle:hover { background: #f6f2ff; }
 .theme-toggle svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+/* Par défaut on montre le soleil ; en thème sombre, la lune. */
 .icon-moon { display: none; }
 body.dark-theme .icon-sun { display: none; }
 body.dark-theme .icon-moon { display: block; }
 
-/* ---------- Hero ---------- */
+/* --------------------------------------------------------------------------
+   5) BANDEAU « HERO »
+   Grande carte d'accroche avec image de fond + dégradé sombre pour que
+   le texte blanc reste lisible.
+   -------------------------------------------------------------------------- */
 .hero {
     position: relative;
-    min-height: clamp(280px, 31vw, 360px);
+    min-height: clamp(280px, 31vw, 360px); /* taille fluide selon la largeur */
     border-radius: 18px;
     overflow: hidden;
     background:
@@ -93,6 +140,7 @@ body.dark-theme .icon-moon { display: block; }
     color: #fff;
 }
 .hero-content { position: relative; z-index: 1; max-width: 490px; }
+/* Petite pastille au-dessus du titre. */
 .eyebrow {
     display: inline-flex; align-items: center; gap: 7px; background: rgba(255,255,255,.12);
     border: 1px solid rgba(255,255,255,.18); border-radius: 99px;
@@ -101,6 +149,7 @@ body.dark-theme .icon-moon { display: block; }
 }
 .eyebrow .icon { color: #ffd86b; }
 .hero h1 { margin: 13px 0 10px; font-size: clamp(30px, 4vw, 46px); line-height: 1.06; letter-spacing: -1.8px; }
+/* Texte en dégradé : le fond est découpé selon la forme des lettres. */
 .hero-accent {
     background: linear-gradient(90deg, #ff6ad5, #a06bff 55%, #67d8ff);
     -webkit-background-clip: text; background-clip: text; color: transparent;
@@ -112,12 +161,16 @@ body.dark-theme .icon-moon { display: block; }
     border-radius: 99px; padding: 7px 12px; font-size: 11px; font-weight: 750;
     backdrop-filter: blur(6px); display: inline-flex; align-items: center; gap: 6px;
 }
+/* Couleur d'icône différente pour chaque badge. */
 .hero-badge .icon { color: #ffbf69; }
 .hero-badge:nth-child(2) .icon { color: #6ee7b7; }
 .hero-badge:nth-child(3) .icon { color: #8ab4ff; }
 
-/* ---------- Cartes ---------- */
+/* --------------------------------------------------------------------------
+   6) CARTES / PANNEAUX ET FORMULAIRE
+   -------------------------------------------------------------------------- */
 .container { padding: 0 0 8px; }
+/* Deux colonnes : document (large) + paramètres (étroite). */
 .workspace { display: grid; grid-template-columns: 1.35fr .8fr; gap: 16px; align-items: start; }
 .panel {
     background: var(--surface); border: 1px solid #efedf8;
@@ -125,6 +178,7 @@ body.dark-theme .icon-moon { display: block; }
     box-shadow: 0 8px 28px rgba(40, 30, 90, .045);
     position: relative; overflow: hidden;
 }
+/* Pastille « Étape 1 / 2 / 3 ». */
 .step {
     display: inline-flex; align-items: center; gap: 7px;
     background: linear-gradient(110deg, #8259ff, #6635ea); color: #fff;
@@ -145,6 +199,7 @@ body.dark-theme .icon-moon { display: block; }
         url("../images/Zone de dépôt pastel pour fichiers.png") center 44% / cover no-repeat,
         #f4f1ff;
 }
+/* Survol ou fichier en cours de glisser : contour violet. */
 .upload-zone:hover, .upload-zone.dragover {
     outline: 2px solid var(--purple); outline-offset: 2px;
     border-color: transparent;
@@ -159,14 +214,17 @@ body.dark-theme .icon-moon { display: block; }
 .upload-zone strong { font-size: 14px; font-weight: 800; }
 .upload-copy > span:not(.icon) { color: var(--muted); font-size: 12px; }
 .upload-zone small { color: #9ba2b4; font-size: 11px; display: inline-flex; align-items: center; gap: 3px; }
+/* L'input fichier natif est masqué : la zone cliquable le remplace. */
 .upload-zone input { display: none; }
 .file-name { margin: 10px 0 0; }
 
+/* Séparateur « ou collez votre texte ». */
 .separator { display: flex; align-items: center; gap: 12px; margin: 22px 0 18px; color: var(--purple); font-size: 11px; font-weight: 800; }
 .separator::before, .separator::after { content: ""; height: 1px; flex: 1; background: #e2dcf6; }
 .separator span { background: #f0ecff; border-radius: 99px; padding: 5px 14px; }
 .field-label { display: block; margin-bottom: 9px; font-size: 13px; font-weight: 800; }
 .field-label .icon { color: var(--purple); margin-right: 3px; }
+/* Zone de texte partagée (source et résumé). */
 textarea {
     display: block; width: 100%; resize: vertical; border: 1px solid var(--line);
     border-radius: 11px; padding: 14px; color: var(--ink); background: #fff;
@@ -174,6 +232,7 @@ textarea {
 }
 textarea:focus { border-color: #9b89ef; box-shadow: 0 0 0 3px rgba(105, 71, 232, .08); }
 .textarea-footer { display: flex; justify-content: space-between; gap: 10px; margin-top: 9px; }
+/* Le panneau des paramètres reste visible au défilement sur grand écran. */
 .settings-panel { position: sticky; top: 22px; }
 .range-heading { display: flex; align-items: center; justify-content: space-between; }
 .range-heading strong { color: var(--purple); font-size: 23px; font-weight: 800; }
@@ -182,6 +241,7 @@ input[type="range"] { width: 100%; accent-color: var(--purple); margin: 16px 0 8
 .presets { display: flex; gap: 7px; flex-wrap: wrap; margin: 20px 0 22px; }
 .preset { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 8px 11px; color: #68718a; cursor: pointer; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
 .preset.active, .preset:hover { color: #fff; border-color: transparent; background: linear-gradient(110deg, #8259ff, #6635ea); }
+/* Boutons principaux (générer, écouter) : même style de base. */
 .primary-button, .audio-button {
     border: 0; border-radius: 11px; padding: 15px 17px; color: white;
     background: linear-gradient(110deg, #8259ff, #5c2fd8); font-weight: 800;
@@ -190,10 +250,12 @@ input[type="range"] { width: 100%; accent-color: var(--purple); margin: 16px 0 8
 }
 .primary-button { width: 100%; font-size: 14px; }
 .primary-button:hover, .audio-button:hover { filter: brightness(.96); }
+/* Bouton désactivé pendant un traitement. */
 .primary-button:disabled, button:disabled { opacity: .6; cursor: wait; }
 .privacy-note { background: #f4f0ff; border-radius: 11px; padding: 13px 14px; line-height: 1.6; margin: 16px 0 0; position: relative; z-index: 1; }
 .privacy-note .icon { color: var(--purple); margin-right: 3px; }
 .textarea-footer .icon { color: #a6a9bd; }
+/* Vague décorative en bas à droite du panneau des paramètres. */
 .panel-wave {
     position: absolute; right: -10px; bottom: -10px; width: 220px; height: 90px;
     background: linear-gradient(140deg, rgba(143,103,255,.55), rgba(94,53,224,.35));
@@ -205,7 +267,9 @@ input[type="range"] { width: 100%; accent-color: var(--purple); margin: 16px 0 8
     border-radius: 50% 50% 0 0;
 }
 
-/* Résultat */
+/* --------------------------------------------------------------------------
+   7) RÉSULTAT
+   -------------------------------------------------------------------------- */
 .result-panel { margin-top: 16px; margin-bottom: 26px; }
 .result-tag { color: #24835c; background: #eaf8f1; border-radius: 20px; padding: 7px 10px; font-size: 11px; font-weight: 700; }
 .result-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
@@ -215,9 +279,10 @@ input[type="range"] { width: 100%; accent-color: var(--purple); margin: 16px 0 8
 .audio-status { margin-top: 14px; color: var(--purple); font-size: 13px; }
 .audio-error { color: #c03948; font-size: 13px; }
 audio { width: 100%; margin-top: 14px; }
+/* Bandeau d'erreur Flask. */
 .alert { margin: 0 0 16px; border: 1px solid #f1c5c8; background: #fff3f3; color: #a72d3b; border-radius: 10px; padding: 13px 16px; font-size: 13px; }
 
-/* Résumé formaté */
+/* Résumé formaté : rendu « terminal sombre » du Markdown converti en HTML. */
 .summary-formatted {
     background: #101014; color: #e8e8ec;
     border-radius: 16px; padding: 28px 30px;
@@ -234,23 +299,29 @@ audio { width: 100%; margin-top: 14px; }
 .summary-formatted li::marker { color: #b9a5ff; }
 .summary-formatted strong { color: #fff; }
 .summary-formatted code { background: #26262e; color: #cdbfff; border-radius: 5px; padding: 1px 6px; font-size: 12.5px; }
+/* Bloc de code avec en-tête (langage + bouton copier). */
 .summary-formatted .code-block { background: #1a1a20; border: 1px solid #2b2b34; border-radius: 12px; margin: 12px 0 16px; overflow: hidden; }
 .summary-formatted .code-header { display: flex; justify-content: space-between; align-items: center; background: #23232b; color: #a5a5b5; font-size: 11px; font-family: ui-monospace, Consolas, monospace; padding: 7px 14px; text-transform: lowercase; }
 .summary-formatted .code-copy-btn { background: transparent; border: 1px solid #3a3a46; color: #c9c9d4; border-radius: 7px; padding: 3px 10px; font-size: 11px; cursor: pointer; font-family: inherit; display: inline-flex; align-items: center; gap: 4px; }
 .summary-formatted .code-copy-btn:hover { border-color: #8259ff; color: #fff; }
 .summary-formatted pre { margin: 0; padding: 14px 16px; overflow-x: auto; }
 .summary-formatted pre code { background: none; padding: 0; color: #e8e8ec; font-size: 12.5px; line-height: 1.6; }
+/* Karaoké : mot en cours et mots déjà prononcés. */
 .karaoke-status { color: var(--purple); font-size: 12px; font-weight: 700; margin: 0 0 14px; }
 .karaoke-word { border-radius: 4px; padding: 0 1px; transition: background .15s ease, color .15s ease; }
 .karaoke-word.spoken { color: #7d7d8c; }
 .karaoke-word.active { background: var(--purple); color: #fff; box-shadow: 0 0 0 2px rgba(111,63,240,.35); }
 
-/* Chargement */
+/* --------------------------------------------------------------------------
+   8) ÉCRAN DE CHARGEMENT
+   Overlay plein écran avec carte centrée, spinner et barre de progression.
+   -------------------------------------------------------------------------- */
 .loading-overlay {
     position: fixed; inset: 0; z-index: 100;
     background: rgba(24, 33, 59, .45); backdrop-filter: blur(4px);
     display: grid; place-items: center; padding: 20px;
 }
+/* L'attribut hidden doit l'emporter sur display: grid. */
 .loading-overlay[hidden] { display: none; }
 .loading-card {
     width: min(440px, 100%); background: #fff; border-radius: 18px;
@@ -273,6 +344,7 @@ audio { width: 100%; margin-top: 14px; }
     background: linear-gradient(110deg, #8259ff, #5c2fd8);
     transition: width .6s ease; position: relative; overflow: hidden;
 }
+/* Reflet animé qui traverse la barre de progression. */
 .progress-bar::after {
     content: ""; position: absolute; inset: 0;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent);
@@ -282,9 +354,12 @@ audio { width: 100%; margin-top: 14px; }
 .loading-timer { color: var(--purple); font-weight: 700; font-size: 13px; margin: 14px 0 0; }
 .loading-hint { color: #9ba2b4; font-size: 11px; line-height: 1.6; margin: 10px 0 0; }
 
+/* --------------------------------------------------------------------------
+   9) PIED DE PAGE, THÈME SOMBRE ET RESPONSIVE
+   -------------------------------------------------------------------------- */
 footer { text-align: center; color: #8a83ad; font-size: 11px; padding: 12px 15px 18px; }
 
-/* Thème sombre */
+/* Thème sombre : on redéfinit les couleurs des principaux éléments. */
 body.dark-theme .app-shell { background: #1a1730; }
 body.dark-theme .topbar,
 body.dark-theme .panel,
@@ -301,12 +376,14 @@ body.dark-theme .file-name,
 body.dark-theme .muted,
 body.dark-theme .textarea-footer { color: #a8a1c9; }
 
+/* Tablette : une seule colonne, le panneau des paramètres redevient normal. */
 @media (max-width: 900px) {
     .workspace { grid-template-columns: 1fr; }
     .settings-panel { position: static; }
     .hero { padding: 26px; background-position: 70% center; }
     .hero-content { max-width: 100%; }
 }
+/* Mobile : marges et textes réduits. */
 @media (max-width: 760px) {
     body { padding: 8px 8px 0; }
     .app-shell { padding: 10px 10px 0; border-radius: 18px; }

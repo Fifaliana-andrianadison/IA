@@ -1,6 +1,6 @@
 # SmartSummarizer AI
 
-Application web Flask qui résume des documents avec Hugging Face Transformers et le modèle Meta Llama 3.2 1B Instruct. La synthèse vocale française utilise `facebook/mms-tts-fra`.
+Application web Flask qui résume des documents avec Hugging Face Transformers et le modèle Qwen2.5 1.5B Instruct. La synthèse vocale française utilise `facebook/mms-tts-fra`.
 
 ## Fonctionnalités
 

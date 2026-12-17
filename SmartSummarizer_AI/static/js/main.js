@@ -1,29 +1,59 @@
-const sourceText = document.getElementById("sourceText");
-const wordCount = document.getElementById("wordCount");
-const percentage = document.getElementById("percentage");
-const percentageValue = document.getElementById("percentageValue");
-const documentInput = document.getElementById("document");
-const fileName = document.getElementById("fileName");
-const uploadZone = document.querySelector(".upload-zone");
-const summaryForm = document.getElementById("summaryForm");
-const generateBtn = document.getElementById("generateBtn");
+// ============================================================================
+// static/js/main.js
+// ----------------------------------------------------------------------------
+// Rôle : toute l'interactivité de la page SmartSummarizer AI.
+//
+// Grandes parties :
+//   1. Compteur de mots et réglage du pourcentage
+//   2. Zone d'import par glisser-déposer
+//   3. Écran de chargement (overlay + barre de progression)
+//   4. Thème clair / sombre
+//   5. Rendu Markdown du résumé (côté navigateur)
+//   6. Mode « karaoké » : surlignage du mot prononcé pendant la lecture audio
+//   7. Actions : copier, télécharger, lire à voix haute
+//
+// Aucune bibliothèque externe : JavaScript natif uniquement.
+// ============================================================================
 
+// ---------------------------------------------------------------------------
+// 0) RÉFÉRENCES AUX ÉLÉMENTS HTML (récupérés une seule fois)
+// ---------------------------------------------------------------------------
+const sourceText = document.getElementById("sourceText");        // zone de texte source
+const wordCount = document.getElementById("wordCount");          // compteur de mots
+const percentage = document.getElementById("percentage");        // curseur de longueur
+const percentageValue = document.getElementById("percentageValue"); // valeur affichée
+const documentInput = document.getElementById("document");        // champ fichier
+const fileName = document.getElementById("fileName");            // nom du fichier choisi
+const uploadZone = document.querySelector(".upload-zone");        // zone de dépôt
+const summaryForm = document.getElementById("summaryForm");       // formulaire principal
+const generateBtn = document.getElementById("generateBtn");       // bouton « Générer »
+
+// ---------------------------------------------------------------------------
+// 1) COMPTEUR DE MOTS
+// ---------------------------------------------------------------------------
 function updateWordCount() {
     if (!sourceText || !wordCount) return;
+    // trim() enlève les espaces en trop ; split(/\s+/) coupe sur tout espace.
     const count = sourceText.value.trim()
         ? sourceText.value.trim().split(/\s+/).length
         : 0;
+    // Accorde « mot » / « mots ».
     wordCount.textContent = `${count} mot${count > 1 ? "s" : ""}`;
 }
 
 if (sourceText) {
+    // Met à jour le compteur à chaque frappe, et une fois au chargement.
     sourceText.addEventListener("input", updateWordCount);
     updateWordCount();
 }
 
+// ---------------------------------------------------------------------------
+// 2) RÉGLAGE DU POURCENTAGE (curseur + boutons prédéfinis)
+// ---------------------------------------------------------------------------
 if (percentage && percentageValue) {
     const updatePresets = () => {
         percentageValue.textContent = percentage.value;
+        // Met en surbrillance le bouton prédéfini correspondant à la valeur.
         document.querySelectorAll(".preset").forEach(button => {
             button.classList.toggle("active", button.dataset.value === percentage.value);
         });
@@ -32,14 +62,21 @@ if (percentage && percentageValue) {
     updatePresets();
 }
 
+// Boutons prédéfinis (20 %, 30 %, 40 %...) : ils modifient le curseur.
 document.querySelectorAll(".preset").forEach(button => {
     button.addEventListener("click", () => {
         if (!percentage) return;
         percentage.value = button.dataset.value;
+        // On simule un événement « input » pour déclencher updatePresets().
         percentage.dispatchEvent(new Event("input"));
     });
 });
 
+// ---------------------------------------------------------------------------
+// 3) IMPORT DE FICHIER (choix classique + glisser-déposer)
+// ---------------------------------------------------------------------------
+
+// Affiche le nom du fichier sélectionné.
 if (documentInput && fileName) {
     documentInput.addEventListener("change", () => {
         fileName.textContent = documentInput.files.length
@@ -48,11 +85,13 @@ if (documentInput && fileName) {
     });
 }
 
+// Glisser-déposer : on empêche le comportement par défaut du navigateur
+// (qui ouvrirait le fichier dans un nouvel onglet) et on gère le style.
 if (uploadZone && documentInput) {
     ["dragenter", "dragover"].forEach(eventName => {
         uploadZone.addEventListener(eventName, event => {
             event.preventDefault();
-            uploadZone.classList.add("dragover");
+            uploadZone.classList.add("dragover"); // style visuel pendant le survol
         });
     });
     ["dragleave", "drop"].forEach(eventName => {
@@ -61,6 +100,7 @@ if (uploadZone && documentInput) {
             uploadZone.classList.remove("dragover");
         });
     });
+    // Au dépôt : on injecte le fichier dans l'input puis on déclenche « change ».
     uploadZone.addEventListener("drop", event => {
         if (event.dataTransfer.files.length) {
             documentInput.files = event.dataTransfer.files;
@@ -69,15 +109,19 @@ if (uploadZone && documentInput) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// 4) ÉCRAN DE CHARGEMENT
+// ---------------------------------------------------------------------------
 const loadingOverlay = document.getElementById("loadingOverlay");
 const loadingMessage = document.getElementById("loadingMessage");
 const loadingTimer = document.getElementById("loadingTimer");
 const progressBar = document.getElementById("progressBar");
 
 const generateBtnLabel = document.getElementById("generateBtnLabel");
-let loadingInterval = null;
-let loadingStart = 0;
+let loadingInterval = null; // identifiant du setInterval
+let loadingStart = 0;       // horodatage du début
 
+// Messages affichés selon le temps écoulé (en secondes).
 const LOADING_STEPS = [
     { after: 0, message: "Chargement du modèle IA et analyse de votre document." },
     { after: 15, message: "Analyse du document et préparation des passages…" },
@@ -91,6 +135,7 @@ function stopLoading() {
         loadingInterval = null;
     }
     if (loadingOverlay) loadingOverlay.hidden = true;
+    // Restaure le libellé du bouton.
     if (generateBtnLabel) {
         generateBtnLabel.innerHTML = '<svg class="icon icon-sm"><use href="#i-wand"/></svg> Générer le résumé';
     }
@@ -105,15 +150,19 @@ function startLoading() {
     if (loadingMessage) loadingMessage.textContent = LOADING_STEPS[0].message;
     if (loadingTimer) loadingTimer.textContent = "Temps écoulé : 0 s";
 
+    // Mise à jour toutes les 500 ms.
     loadingInterval = setInterval(() => {
         const elapsed = (Date.now() - loadingStart) / 1000;
 
         // Progression indicative : rapide au début, asymptotique vers 95 %.
+        // Formule : 100 * (1 - e^(-t/70)) : elle ne dépasse jamais 95 % tant
+        // que la réponse réelle du serveur n'est pas arrivée.
         if (progressBar) {
             const progress = Math.min(95, 100 * (1 - Math.exp(-elapsed / 70)));
             progressBar.style.width = `${progress.toFixed(1)}%`;
         }
 
+        // Chronomètre au format « X min YY s ».
         if (loadingTimer) {
             const minutes = Math.floor(elapsed / 60);
             const seconds = Math.floor(elapsed % 60);
@@ -122,6 +171,7 @@ function startLoading() {
                 : `Temps écoulé : ${seconds} s`;
         }
 
+        // Choisit le dernier message dont le seuil est atteint.
         if (loadingMessage) {
             const step = [...LOADING_STEPS].reverse().find(item => elapsed >= item.after);
             if (step && loadingMessage.textContent !== step.message) {
@@ -131,9 +181,10 @@ function startLoading() {
     }, 500);
 }
 
+// Au moment de l'envoi du formulaire : désactive le bouton et lance l'overlay.
 if (summaryForm && generateBtn) {
     summaryForm.addEventListener("submit", () => {
-        if (generateBtn.disabled) return;
+        if (generateBtn.disabled) return; // évite les doubles soumissions
         generateBtn.disabled = true;
         if (generateBtnLabel) {
             generateBtnLabel.innerHTML = '<svg class="icon icon-sm"><use href="#i-sparkles"/></svg> Génération en cours...';
@@ -142,15 +193,20 @@ if (summaryForm && generateBtn) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// 5) THÈME CLAIR / SOMBRE (mémorisé dans localStorage)
+// ---------------------------------------------------------------------------
 const themeToggle = document.getElementById("themeToggle");
 
 if (themeToggle) {
+    // Au chargement : on restaure le thème choisi précédemment.
     try {
         if (localStorage.getItem("ssai-theme") === "dark") {
             document.body.classList.add("dark-theme");
         }
     } catch {}
 
+    // Au clic : on bascule et on enregistre le choix.
     themeToggle.addEventListener("click", () => {
         const dark = document.body.classList.toggle("dark-theme");
         try { localStorage.setItem("ssai-theme", dark ? "dark" : "light"); } catch {}
@@ -158,13 +214,17 @@ if (themeToggle) {
 }
 
 // Retour via le bouton « précédent » : la page peut être restaurée en cache.
+// Dans ce cas, on s'assure que l'écran de chargement est bien retiré.
 window.addEventListener("pageshow", event => {
     if (event.persisted) stopLoading();
 });
 
-const summaryText = document.getElementById("summaryText");
-const summaryFormatted = document.getElementById("summaryFormatted");
-const karaokeStatus = document.getElementById("karaokeStatus");
+// ---------------------------------------------------------------------------
+// 6) RÉSUMÉ : RÉFÉRENCES ET RENDU MARKDOWN
+// ---------------------------------------------------------------------------
+const summaryText = document.getElementById("summaryText");           // textarea éditable
+const summaryFormatted = document.getElementById("summaryFormatted"); // aperçu HTML
+const karaokeStatus = document.getElementById("karaokeStatus");       // statut karaoké
 const copyBtn = document.getElementById("copyBtn");
 const copyBtnLabel = document.getElementById("copyBtnLabel");
 const downloadBtn = document.getElementById("downloadBtn");
@@ -172,9 +232,11 @@ const readSummaryBtn = document.getElementById("readSummaryBtn");
 const summaryAudio = document.getElementById("summaryAudio");
 const audioLoading = document.getElementById("audioLoading");
 const audioError = document.getElementById("audioError");
-let currentAudioUrl = null;
+let currentAudioUrl = null; // URL temporaire du dernier audio (à libérer)
 
 // ---------- Rendu Markdown du résumé formaté ----------
+
+// Échappe les caractères HTML spéciaux (protection contre l'injection).
 function escapeHtml(text) {
     return text
         .replace(/&/g, "&amp;")
@@ -183,6 +245,7 @@ function escapeHtml(text) {
         .replace(/"/g, "&quot;");
 }
 
+// Applique code inline, gras et italique sur une ligne de texte.
 function inlineFormat(text) {
     return escapeHtml(text)
         .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -190,6 +253,8 @@ function inlineFormat(text) {
         .replace(/\*([^*]+)\*/g, "<em>$1</em>");
 }
 
+// Version navigateur du convertisseur Markdown -> HTML
+// (l'équivalent de services/markdown_renderer.py côté Python).
 function renderMarkdownToHtml(text) {
     if (!text || !text.trim()) return "";
 
@@ -200,8 +265,9 @@ function renderMarkdownToHtml(text) {
         parts.push('<h1 class="summary-title">Résumé – SmartSummarizer AI</h1>');
     }
 
-    let listType = null;
-    let paragraph = [];
+    let listType = null; // "ul" ou "ol" si une liste est ouverte
+    let paragraph = [];  // lignes du paragraphe en cours
+
     const closeParagraph = () => {
         if (paragraph.length) {
             parts.push(`<p>${inlineFormat(paragraph.join(" "))}</p>`);
@@ -226,6 +292,7 @@ function renderMarkdownToHtml(text) {
     while (i < lines.length) {
         const stripped = lines[i].trim();
 
+        // Bloc de code ```langage ... ```
         if (stripped.startsWith("```")) {
             closeParagraph();
             closeList();
@@ -245,6 +312,7 @@ function renderMarkdownToHtml(text) {
             continue;
         }
 
+        // Ligne vide : fin de bloc.
         if (!stripped) {
             closeParagraph();
             closeList();
@@ -252,6 +320,7 @@ function renderMarkdownToHtml(text) {
             continue;
         }
 
+        // Titre # / ## / ###
         const heading = stripped.match(/^(#{1,3})\s+(.*)$/);
         if (heading) {
             closeParagraph();
@@ -263,6 +332,7 @@ function renderMarkdownToHtml(text) {
             continue;
         }
 
+        // Puce - / * / •
         const bullet = stripped.match(/^[-*•]\s+(.*)$/);
         if (bullet) {
             closeParagraph();
@@ -272,6 +342,7 @@ function renderMarkdownToHtml(text) {
             continue;
         }
 
+        // Liste numérotée 1. / 1)
         const numbered = stripped.match(/^\d+[.)]\s+(.*)$/);
         if (numbered) {
             closeParagraph();
@@ -281,6 +352,7 @@ function renderMarkdownToHtml(text) {
             continue;
         }
 
+        // Texte normal : on l'ajoute au paragraphe courant.
         closeList();
         paragraph.push(stripped);
         i += 1;
@@ -292,17 +364,19 @@ function renderMarkdownToHtml(text) {
 }
 
 // ---------- Karaoké : surlignage du mot prononcé pendant la lecture ----------
-let karaokeWords = [];
-let karaokeCumulative = [];
-let karaokeTotalWeight = 0;
-let karaokeLastIndex = -1;
-let karaokeRafId = null;
+let karaokeWords = [];        // éléments <span> de chaque mot
+let karaokeCumulative = [];   // poids cumulés (pour retrouver un mot par sa position)
+let karaokeTotalWeight = 0;   // poids total du résumé
+let karaokeLastIndex = -1;    // dernier mot mis en surbrillance
+let karaokeRafId = null;      // identifiant de l'animation requestAnimationFrame
 
+// Entoure chaque mot du conteneur d'un <span class="karaoke-word">.
 function wrapWordsIn(container) {
+    // TreeWalker : parcourt uniquement les nœuds de texte du DOM.
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
         acceptNode(node) {
-            if (!node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-            if (node.parentElement.closest(".code-header")) return NodeFilter.FILTER_REJECT;
+            if (!node.nodeValue.trim()) return NodeFilter.FILTER_REJECT; // texte vide
+            if (node.parentElement.closest(".code-header")) return NodeFilter.FILTER_REJECT; // boutons
             return NodeFilter.FILTER_ACCEPT;
         }
     });
@@ -312,10 +386,11 @@ function wrapWordsIn(container) {
 
     nodes.forEach(node => {
         const fragment = document.createDocumentFragment();
+        // split avec capture : garde les espaces entre les mots.
         node.nodeValue.split(/(\s+)/).forEach(part => {
             if (!part) return;
             if (/^\s+$/.test(part)) {
-                fragment.appendChild(document.createTextNode(part));
+                fragment.appendChild(document.createTextNode(part)); // espace inchangé
             } else {
                 const span = document.createElement("span");
                 span.className = "karaoke-word";
@@ -327,14 +402,17 @@ function wrapWordsIn(container) {
     });
 }
 
+// Poids approximatif d'un mot : les mots longs et les fins de phrase
+// durent plus longtemps à l'oral.
 function wordWeight(word) {
     const letters = word.replace(/[^\p{L}\p{N}]/gu, "").length;
     let weight = Math.max(1, letters);
-    if (/[.!?…]$/.test(word)) weight += 4;
-    else if (/[,;:]$/.test(word)) weight += 2;
+    if (/[.!?…]$/.test(word)) weight += 4;       // pause longue
+    else if (/[,;:]$/.test(word)) weight += 2;   // pause courte
     return weight;
 }
 
+// Calcule les poids cumulés de tous les mots.
 function buildKaraokeWords() {
     karaokeWords = summaryFormatted
         ? Array.from(summaryFormatted.querySelectorAll(".karaoke-word"))
@@ -348,6 +426,8 @@ function buildKaraokeWords() {
     karaokeLastIndex = -1;
 }
 
+// Recherche dichotomique : trouve l'index du mot correspondant à un poids donné.
+// Complexité O(log n), plus rapide qu'un parcours complet à chaque image.
 function findWordIndex(targetWeight) {
     let low = 0;
     let high = karaokeCumulative.length - 1;
@@ -365,23 +445,26 @@ function clearKaraokeHighlights() {
     if (karaokeStatus) karaokeStatus.hidden = true;
 }
 
+// Met à jour le surlignage en fonction de la position de lecture audio.
 function updateKaraoke() {
     if (!summaryAudio || !karaokeWords.length) return;
     const duration = summaryAudio.duration;
     if (!duration || !Number.isFinite(duration) || duration <= 0) return;
 
+    // Avancement dans l'audio entre 0 et 1.
     const progress = Math.min(1, Math.max(0, summaryAudio.currentTime / duration));
     const index = Math.min(
         karaokeWords.length - 1,
         findWordIndex(progress * karaokeTotalWeight)
     );
-    if (index === karaokeLastIndex) return;
+    if (index === karaokeLastIndex) return; // rien de nouveau
 
+    // Met à jour uniquement les mots entre l'ancien et le nouvel index.
     const start = karaokeLastIndex === -1 ? 0 : Math.min(karaokeLastIndex, index);
     const end = karaokeLastIndex === -1 ? karaokeWords.length - 1 : Math.max(karaokeLastIndex, index);
     for (let i = start; i <= end; i += 1) {
-        karaokeWords[i].classList.toggle("active", i === index);
-        karaokeWords[i].classList.toggle("spoken", i < index);
+        karaokeWords[i].classList.toggle("active", i === index); // mot en cours
+        karaokeWords[i].classList.toggle("spoken", i < index);   // mots déjà lus
     }
     karaokeLastIndex = index;
 
@@ -390,6 +473,7 @@ function updateKaraoke() {
         karaokeStatus.textContent = `Karaoké : mot ${index + 1} / ${karaokeWords.length}`;
     }
 
+    // Fait défiler la page si le mot actif sort de l'écran.
     const active = karaokeWords[index];
     const rect = active.getBoundingClientRect();
     if (rect.top < 120 || rect.bottom > window.innerHeight - 120) {
@@ -397,6 +481,7 @@ function updateKaraoke() {
     }
 }
 
+// Boucle d'animation : se répète tant que l'audio joue.
 function karaokeLoop() {
     updateKaraoke();
     if (summaryAudio && !summaryAudio.paused && !summaryAudio.ended) {
@@ -419,6 +504,7 @@ function stopKaraokeLoop() {
     }
 }
 
+// Régénère l'aperçu formaté à partir du textarea, puis prépare le karaoké.
 function refreshFormattedSummary() {
     if (!summaryFormatted || !summaryText) return;
     stopKaraokeLoop();
@@ -431,6 +517,8 @@ function refreshFormattedSummary() {
 if (summaryFormatted && summaryText) {
     refreshFormattedSummary();
 
+    // Quand l'utilisateur modifie le résumé : pause audio + mise à jour
+    // différée (250 ms) pour ne pas re-rendre à chaque frappe.
     let editTimer = null;
     summaryText.addEventListener("input", () => {
         if (summaryAudio && !summaryAudio.paused) summaryAudio.pause();
@@ -453,18 +541,28 @@ if (summaryFormatted && summaryText) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// 7) ÉVÉNEMENTS AUDIO DU KARAOKÉ
+// ---------------------------------------------------------------------------
 if (summaryAudio && summaryFormatted) {
+    // Lecture démarrée -> lance la boucle.
     summaryAudio.addEventListener("playing", startKaraoke);
+
+    // Pause -> arrête la boucle.
     summaryAudio.addEventListener("pause", () => {
         stopKaraokeLoop();
         karaokeWords.forEach(word => word.classList.remove("active"));
         karaokeLastIndex = -1;
     });
+
+    // Déplacement dans la piste -> recalcule tout.
     summaryAudio.addEventListener("seeked", () => {
         karaokeLastIndex = -1;
         karaokeWords.forEach(word => word.classList.remove("active", "spoken"));
         updateKaraoke();
     });
+
+    // Fin de lecture -> tout marquer comme lu, puis nettoyer après 2,5 s.
     summaryAudio.addEventListener("ended", () => {
         stopKaraokeLoop();
         karaokeWords.forEach(word => {
@@ -482,31 +580,43 @@ if (summaryAudio && summaryFormatted) {
     });
 }
 
+// ---------------------------------------------------------------------------
+// 8) COPIER LE RÉSUMÉ
+// ---------------------------------------------------------------------------
 if (copyBtn && summaryText && copyBtnLabel) {
     copyBtn.addEventListener("click", async () => {
         try {
+            // API moderne du presse-papiers.
             await navigator.clipboard.writeText(summaryText.value);
             copyBtnLabel.textContent = "Copié !";
             setTimeout(() => { copyBtnLabel.textContent = "Copier le résumé"; }, 1800);
         } catch {
+            // Solution de secours si l'API n'est pas disponible.
             summaryText.select();
             document.execCommand("copy");
         }
     });
 }
 
+// ---------------------------------------------------------------------------
+// 9) TÉLÉCHARGER LE RÉSUMÉ EN TXT
+// ---------------------------------------------------------------------------
 if (downloadBtn && summaryText) {
     downloadBtn.addEventListener("click", () => {
+        // Crée un fichier en mémoire, puis simule un clic sur un lien de téléchargement.
         const blob = new Blob([summaryText.value], { type: "text/plain;charset=utf-8" });
         const url = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = url;
         link.download = "resume_smart_summarizer.txt";
         link.click();
-        URL.revokeObjectURL(url);
+        URL.revokeObjectURL(url); // libère la mémoire
     });
 }
 
+// ---------------------------------------------------------------------------
+// 10) LIRE LE RÉSUMÉ À VOIX HAUTE
+// ---------------------------------------------------------------------------
 if (readSummaryBtn && summaryText && summaryAudio) {
     readSummaryBtn.addEventListener("click", async () => {
         const summary = summaryText.value.trim();
@@ -518,16 +628,19 @@ if (readSummaryBtn && summaryText && summaryAudio) {
         }
 
         try {
+            // État « chargement » : bouton désactivé, message affiché.
             readSummaryBtn.disabled = true;
             audioLoading.hidden = false;
             summaryAudio.hidden = true;
 
+            // Appel de la route Flask /generate-audio avec le résumé en JSON.
             const response = await fetch("/generate-audio", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ summary })
             });
 
+            // En cas d'erreur serveur, on récupère le message JSON.
             if (!response.ok) {
                 let message = "Une erreur est survenue pendant la génération audio.";
                 try {
@@ -537,15 +650,17 @@ if (readSummaryBtn && summaryText && summaryAudio) {
                 throw new Error(message);
             }
 
+            // La réponse est un fichier WAV binaire -> on en fait une URL lisible.
             const audioBlob = await response.blob();
-            if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl);
+            if (currentAudioUrl) URL.revokeObjectURL(currentAudioUrl); // libère l'ancien audio
             currentAudioUrl = URL.createObjectURL(audioBlob);
             summaryAudio.src = currentAudioUrl;
             summaryAudio.hidden = false;
-            await summaryAudio.play();
+            await summaryAudio.play(); // lecture automatique
         } catch (error) {
             audioError.textContent = error.message;
         } finally {
+            // Quoi qu'il arrive, on réactive l'interface.
             readSummaryBtn.disabled = false;
             audioLoading.hidden = true;
         }
