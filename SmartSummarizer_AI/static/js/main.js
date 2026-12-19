@@ -194,24 +194,9 @@ if (summaryForm && generateBtn) {
 }
 
 // ---------------------------------------------------------------------------
-// 5) THÈME CLAIR / SOMBRE (mémorisé dans localStorage)
+// 5) THÈME CLAIR / SOMBRE
+//    Déplacé dans static/js/common.js (partagé avec la page CIN).
 // ---------------------------------------------------------------------------
-const themeToggle = document.getElementById("themeToggle");
-
-if (themeToggle) {
-    // Au chargement : on restaure le thème choisi précédemment.
-    try {
-        if (localStorage.getItem("ssai-theme") === "dark") {
-            document.body.classList.add("dark-theme");
-        }
-    } catch {}
-
-    // Au clic : on bascule et on enregistre le choix.
-    themeToggle.addEventListener("click", () => {
-        const dark = document.body.classList.toggle("dark-theme");
-        try { localStorage.setItem("ssai-theme", dark ? "dark" : "light"); } catch {}
-    });
-}
 
 // Retour via le bouton « précédent » : la page peut être restaurée en cache.
 // Dans ce cas, on s'assure que l'écran de chargement est bien retiré.
@@ -628,6 +613,9 @@ if (readSummaryBtn && summaryText && summaryAudio) {
         }
 
         try {
+            // On évite que les deux lectures se superposent.
+            if (sourceAudio && !sourceAudio.paused) sourceAudio.pause();
+
             // État « chargement » : bouton désactivé, message affiché.
             readSummaryBtn.disabled = true;
             audioLoading.hidden = false;
@@ -663,6 +651,68 @@ if (readSummaryBtn && summaryText && summaryAudio) {
             // Quoi qu'il arrive, on réactive l'interface.
             readSummaryBtn.disabled = false;
             audioLoading.hidden = true;
+        }
+    });
+}
+
+// ---------------------------------------------------------------------------
+// 11) LIRE LE TEXTE SOURCE À VOIX HAUTE (avant même de générer un résumé)
+// ---------------------------------------------------------------------------
+const readSourceBtn = document.getElementById("readSourceBtn");
+const sourceAudio = document.getElementById("sourceAudio");
+const sourceAudioLoading = document.getElementById("sourceAudioLoading");
+const sourceAudioError = document.getElementById("sourceAudioError");
+let sourceAudioUrl = null; // URL temporaire du dernier audio source (à libérer)
+
+if (readSourceBtn && sourceAudio && sourceText) {
+    readSourceBtn.addEventListener("click", async () => {
+        const text = sourceText.value.trim();
+        sourceAudioError.textContent = "";
+
+        if (!text) {
+            sourceAudioError.textContent = "Aucun texte à lire. Importez un document ou collez un texte.";
+            return;
+        }
+
+        try {
+            // On évite que les deux lectures se superposent.
+            if (summaryAudio && !summaryAudio.paused) summaryAudio.pause();
+
+            readSourceBtn.disabled = true;
+            sourceAudioLoading.hidden = false;
+            sourceAudio.hidden = true;
+
+            if (sourceAudioUrl) {
+                URL.revokeObjectURL(sourceAudioUrl);
+                sourceAudioUrl = null;
+            }
+
+            // Même route que pour le résumé : clé « text » = texte source.
+            const response = await fetch("/generate-audio", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ text })
+            });
+
+            if (!response.ok) {
+                let message = "Une erreur est survenue pendant la génération audio.";
+                try {
+                    const data = await response.json();
+                    message = data.error || message;
+                } catch {}
+                throw new Error(message);
+            }
+
+            const audioBlob = await response.blob();
+            sourceAudioUrl = URL.createObjectURL(audioBlob);
+            sourceAudio.src = sourceAudioUrl;
+            sourceAudio.hidden = false;
+            await sourceAudio.play(); // lecture automatique
+        } catch (error) {
+            sourceAudioError.textContent = error.message;
+        } finally {
+            readSourceBtn.disabled = false;
+            sourceAudioLoading.hidden = true;
         }
     });
 }

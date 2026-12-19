@@ -30,6 +30,10 @@ from werkzeug.utils import secure_filename
 # (clé secrète, taille maximale d'upload, port...).
 from dotenv import load_dotenv
 
+# Charge le fichier .env AVANT d'importer les services : leurs constantes
+# (GROQ_API_KEY, SUMMARIZER_MODEL, ...) sont lues au moment de l'import.
+load_dotenv()
+
 # --- Imports de nos propres services (la logique métier) ----------------
 from services.document_reader import extract_text_from_file  # PDF/DOCX/TXT -> texte
 from services.ai_summarizer import generate_summary           # texte -> résumé IA
@@ -38,9 +42,7 @@ from services.markdown_renderer import (
     render_markdown_to_html,      # Markdown -> HTML (pour l'affichage formaté)
     strip_markdown_for_speech,     # Markdown -> texte brut (pour la voix)
 )
-
-# Charge le fichier .env s'il existe (sinon, ne fait rien).
-load_dotenv()
+from services.cin_extractor import extract_cin_data  # images CIN -> données JSON
 
 # ============================================================================
 # 1) CONFIGURATION DE L'APPLICATION
@@ -148,6 +150,7 @@ def index():
         percentage=percentage,
         filename=filename,
         error=error,
+        active_page="summary",
     )
 
 
@@ -158,14 +161,17 @@ def generate_audio():
         # Le navigateur envoie du JSON : { "summary": "..." }.
         # silent=True évite une exception si le corps n'est pas du JSON.
         data = request.get_json(silent=True) or {}
-        summary = str(data.get("summary", "")).strip()
+        # « text » = texte source à résumer, « summary » = résumé généré.
+        # Les deux clés sont acceptées pour garder le bouton du résumé existant.
+        text = str(data.get("text") or data.get("summary") or "").strip()
 
-        if not summary:
-            return jsonify({"error": "Aucun résumé à lire."}), 400
+        if not text:
+            return jsonify({"error": "Aucun texte à lire."}), 400
 
         # On retire la syntaxe Markdown pour que la voix ne lise pas
         # « dièse », « astérisque », etc. Puis on synthétise en WAV.
-        audio_buffer = synthesize_audio(strip_markdown_for_speech(summary))
+        # Cela fonctionne aussi sur le texte source (sans Markdown).
+        audio_buffer = synthesize_audio(strip_markdown_for_speech(text))
 
         # send_file renvoie le buffer mémoire comme un vrai fichier WAV.
         return send_file(
@@ -178,6 +184,35 @@ def generate_audio():
         app.logger.exception("Erreur pendant la synthèse vocale")
         return jsonify({
             "error": "Impossible de générer l'audio. Vérifiez les modèles et les dépendances."
+        }), 500
+
+
+# ============================================================================
+# 3bis) EXTRACTION CIN (projet « cin-extractor » intégré)
+# ============================================================================
+
+@app.route("/cin", methods=["GET"])
+def cin_index():
+    """Affiche la page d'extraction des CIN malgaches."""
+    return render_template("cin.html", active_page="cin")
+
+
+@app.route("/cin/extract", methods=["POST"])
+def cin_extract():
+    """Reçoit les photos recto/verso et renvoie les chards extraits en JSON."""
+    try:
+        data = extract_cin_data(
+            request.files.get("recto"),
+            request.files.get("verso"),
+        )
+        return jsonify(data)
+    except ValueError as exc:
+        # Erreurs « utilisateur » (image manquante, clé absente, JSON invalide).
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        app.logger.exception("Erreur pendant l'extraction CIN")
+        return jsonify({
+            "error": "Impossible d'extraire les données. Vérifiez la clé Groq et vos images."
         }), 500
 
 
@@ -197,6 +232,7 @@ def file_too_large(_error):
         percentage=40,
         filename="",
         error=f"Le fichier dépasse la limite de {app.config['MAX_CONTENT_LENGTH'] // (1024 * 1024)} Mo.",
+        active_page="summary",
     ), 413
 
 
@@ -207,8 +243,16 @@ def file_too_large(_error):
 # Ce bloc ne s'exécute que si le fichier est lancé directement
 # (python app.py) et non importé par un autre module.
 if __name__ == "__main__":
+    # NOTE (Windows) : le rechargement automatique de Werkzeug lance
+    # `serve_forever` dans un thread daemon. Lors d'un rechargement, ce thread
+    # peut appeler select() sur un socket déjà fermé par le processus -> erreur
+    # `OSError: [WinError 10038]` (bug connu de Werkzeug, pas de l'application).
+    # On garde le débogueur interactif mais on désactive le rechargement auto :
+    # redémarrez le serveur manuellement (Ctrl+C puis `python app.py`) après
+    # une modification du code.
     app.run(
         host="127.0.0.1",  # accessible uniquement depuis la machine locale
         port=int(os.getenv("PORT", "5000")),  # port configurable via .env
-        debug=os.getenv("FLASK_DEBUG", "1") == "1",  # rechargement auto en dev
+        debug=os.getenv("FLASK_DEBUG", "1") == "1",  # mode débogage (sans rechargement)
+        use_reloader=False,  # évite le WinError 10038 sur Windows
     )

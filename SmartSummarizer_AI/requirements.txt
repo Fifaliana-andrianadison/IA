@@ -10,3 +10,4 @@ transformers>=4.45
 accelerate>=0.34
 huggingface_hub>=0.25
 safetensors>=0.4
+groq>=0.11

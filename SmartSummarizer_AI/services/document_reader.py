@@ -5,14 +5,14 @@
 # en une simple chaîne de texte exploitable par le modèle de résumé.
 #
 # Bibliothèques utilisées :
-#   - PyMuPDF (importée sous le nom « fitz ») pour lire les PDF
+#   - PyMuPDF (importée sous le nom « pymupdf ») pour lire les PDF
 #   - python-docx pour lire les fichiers Word (.docx)
 #   - pathlib pour manipuler proprement l'extension du fichier
 # ============================================================================
 
 from pathlib import Path
 
-import fitz  # PyMuPDF : lecture des PDF page par page
+import pymupdf  # PyMuPDF : lecture des PDF page par page (remplace l'ancien alias `fitz`, déprécié)
 from docx import Document  # python-docx : lecture des fichiers Word
 
 
@@ -61,9 +61,9 @@ def extract_text_from_file(file_storage, filename=None):
             raise ValueError("Le fichier PDF est vide.")
 
         try:
-            # fitz.open(stream=...) lit le PDF directement depuis les octets.
+            # pymupdf.open(stream=...) lit le PDF directement depuis les octets.
             # Le « with » garantit la fermeture du document.
-            with fitz.open(stream=content, filetype="pdf") as pdf:
+            with pymupdf.open(stream=content, filetype="pdf") as pdf:
                 pages = [page.get_text("text") for page in pdf]
             text = "\n".join(pages).strip()
         except Exception as exc:

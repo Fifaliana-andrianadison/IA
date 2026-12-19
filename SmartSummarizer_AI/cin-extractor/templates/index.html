@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extraction CIN Malagasy - IA</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1> Extraction CIN Malagasy </h1>
+        </header>
+
+        <!-- Section Upload -->
+        <section class="upload-section">
+            <div class="upload-box">
+                <label for="recto">Recto (Face avant)</label>
+                <input type="file" id="recto" accept="image/*">
+                <img id="preview-recto" class="preview" style="display:none;">
+            </div>
+            <div class="upload-box">
+                <label for="verso">Verso (Face arrière)</label>
+                <input type="file" id="verso" accept="image/*">
+                <img id="preview-verso" class="preview" style="display:none;">
+            </div>
+        </section>
+
+        <button id="btn-extract" onclick="extractData()">  Extraire les données</button>
+        <div id="loading" style="display:none;"> Analyse en cours...</div>
+
+        <!-- Formulaire de retouche -->
+        <section id="form-section" class="form-section" style="display:none;">
+            <h2> Vérification et Retouche</h2>
+            <form id="cin-form">
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Nom</label>
+                        <input type="text" id="nom" name="nom">
+                    </div>
+                    <div class="form-group">
+                        <label>Prénoms</label>
+                        <input type="text" id="prenoms" name="prenoms">
+                    </div>
+                    <div class="form-group">
+                        <label>Date de naissance</label>
+                        <input type="text" id="date_naissance" name="date_naissance">
+                    </div>
+                    <div class="form-group">
+                        <label>Lieu de naissance</label>
+                        <input type="text" id="lieu_naissance" name="lieu_naissance">
+                    </div>
+                    <div class="form-group">
+                        <label>Sexe</label>
+                        <input type="text" id="sexe" name="sexe">
+                    </div>
+                    <div class="form-group">
+                        <label>Nationalité</label>
+                        <input type="text" id="nationalite" name="nationalite">
+                    </div>
+                    <div class="form-group">
+                        <label>Profession</label>
+                        <input type="text" id="profession" name="profession">
+                    </div>
+                    <div class="form-group">
+                        <label>Domicile</label>
+                        <input type="text" id="domicile" name="domicile">
+                    </div>
+                    <div class="form-group">
+                        <label>Numéro CIN</label>
+                        <input type="text" id="numero_cin" name="numero_cin">
+                    </div>
+                    <div class="form-group">
+                        <label>Date de délivrance</label>
+                        <input type="text" id="date_delivrance" name="date_delivrance">
+                    </div>
+                    <div class="form-group">
+                        <label>Lieu de délivrance</label>
+                        <input type="text" id="lieu_delivrance" name="lieu_delivrance">
+                    </div>
+                    <div class="form-group">
+                        <label>Nom du père</label>
+                        <input type="text" id="nom_pere" name="nom_pere">
+                    </div>
+                    <div class="form-group">
+                        <label>Nom de la mère</label>
+                        <input type="text" id="nom_mere" name="nom_mere">
+                    </div>
+                </div>
+                <button type="button" onclick="alert('Données validées (Prêt pour l\'envoi)')">  Valider les informations</button>
+            </form>
+        </section>
+    </div>
+
+    <script>
+        // Aperçu des images
+        function previewImage(inputId, imgId) {
+            const input = document.getElementById(inputId);
+            const img = document.getElementById(imgId);
+            input.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = function(e) {
+                        img.src = e.target.result;
+                        img.style.display = 'block';
+                    }
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+        previewImage('recto', 'preview-recto');
+        previewImage('verso', 'preview-verso');
+
+        // Fonction d'extraction
+        async function extractData() {
+            const rectoFile = document.getElementById('recto').files[0];
+            const versoFile = document.getElementById('verso').files[0];
+
+            if (!rectoFile && !versoFile) {
+                alert('Veuillez sélectionner au moins une image.');
+                return;
+            }
+
+            const formData = new FormData();
+            if (rectoFile) formData.append('recto', rectoFile);
+            if (versoFile) formData.append('verso', versoFile);
+
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('form-section').style.display = 'none';
+
+            try {
+                const response = await fetch('/extract', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.error) {
+                    alert('Erreur : ' + data.error);
+                } else {
+                    // Remplissage automatique du formulaire
+                    const fields = ['nom', 'prenoms', 'date_naissance', 'lieu_naissance',
+                                  'sexe', 'nationalite', 'profession', 'domicile',
+                                  'numero_cin', 'date_delivrance', 'lieu_delivrance',
+                                  'nom_pere', 'nom_mere'];
+
+                    fields.forEach(field => {
+                        const input = document.getElementById(field);
+                        if (input) {
+                            input.value = data[field] || '';
+                        }
+                    });
+
+                    document.getElementById('form-section').style.display = 'block';
+                }
+            } catch (error) {
+                alert('Erreur de connexion au serveur.');
+                console.error(error);
+            } finally {
+                document.getElementById('loading').style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+{# ==========================================================================
+   templates/cin.html
+   --------------------------------------------------------------------------
+   Page d'extraction des données d'une CIN malgache (projet « cin-extractor »
+   intégré). Elle partage avec index.html les icônes, la barre de navigation,
+   le thème et la feuille de style.
+
+   Les données sont récupérées en JavaScript via POST /cin/extract puis
+   affichées dans un formulaire corrigeable avant copie/téléchargement.
+   ========================================================================== #}
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Extraction CIN — SmartSummarizer AI</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    {% include "_icons.html" %}
+
+    <div class="app-shell">
+        {% include "_topbar.html" %}
+
+        {# ---------- Bandeau de présentation ---------- #}
+        <section class="hero hero-cin">
+            <div class="hero-content">
+                <span class="eyebrow"><svg class="icon icon-sm"><use href="#i-id-card"/></svg> OCR intelligent des CIN malgaches</span>
+                <h1>Lisez une CIN,<br><span class="hero-accent">saisissez plus rien.</span></h1>
+                <p>Importez le recto et/ou le verso. L'IA extrait les champs et corrige automatiquement le sexe à partir du numéro.</p>
+                <div class="hero-badges">
+                    <span class="hero-badge"><svg class="icon icon-sm"><use href="#i-zap"/></svg> Rapide</span>
+                    <span class="hero-badge"><svg class="icon icon-sm"><use href="#i-shield-check"/></svg> Vérifiable</span>
+                    <span class="hero-badge"><svg class="icon icon-sm"><use href="#i-pencil"/></svg> Corrigeable</span>
+                </div>
+            </div>
+        </section>
+
+        <main class="container">
+            {# Message d'erreur renvoyé par l'API /cin/extract. #}
+            <div class="alert" id="cinError" role="alert" hidden></div>
+
+            {# ---------- Étape 1 : les photos ---------- #}
+            <section class="panel">
+                <span class="step"><svg class="icon icon-sm"><use href="#i-image"/></svg> Étape 1</span>
+                <div class="section-heading">
+                    <h2>Vos photos de la CIN</h2>
+                    <span class="muted">Recto · Verso</span>
+                </div>
+
+                <div class="cin-upload-grid">
+                    <label class="cin-upload-box" for="recto">
+                        <span class="cin-upload-title"><svg class="icon icon-sm"><use href="#i-image"/></svg> Recto (face avant)</span>
+                        <span class="cin-upload-hint">Cliquez pour choisir une image</span>
+                        <input type="file" id="recto" accept="image/*">
+                        <img id="previewRecto" class="cin-preview" alt="Aperçu du recto" hidden>
+                    </label>
+                    <label class="cin-upload-box" for="verso">
+                        <span class="cin-upload-title"><svg class="icon icon-sm"><use href="#i-image"/></svg> Verso (face arrière)</span>
+                        <span class="cin-upload-hint">Cliquez pour choisir une image</span>
+                        <input type="file" id="verso" accept="image/*">
+                        <img id="previewVerso" class="cin-preview" alt="Aperçu du verso" hidden>
+                    </label>
+                </div>
+
+                <button type="button" class="primary-button cin-extract-btn" id="extractBtn">
+                    <span id="extractBtnLabel"><svg class="icon icon-sm"><use href="#i-wand"/></svg> Extraire les données</span>
+                    <svg class="icon"><use href="#i-arrow-right"/></svg>
+                </button>
+                <div class="cin-loading" id="cinLoading" hidden>
+                    <div class="loading-spinner" aria-hidden="true"></div>
+                    <span>Analyse des images en cours…</span>
+                </div>
+                <div class="privacy-note"><svg class="icon icon-sm"><use href="#i-info"/></svg> Une seule face suffit. Les images sont envoyées à l'API Groq pour l'OCR.</div>
+            </section>
+
+            {# ---------- Étape 2 : vérification et retouche ---------- #}
+            <section class="panel cin-result" id="resultSection" hidden>
+                <span class="step"><svg class="icon icon-sm"><use href="#i-check-circle"/></svg> Étape 2</span>
+                <div class="section-heading">
+                    <h2>Vérification et retouche</h2>
+                    <span class="result-tag">Données extraites</span>
+                </div>
+
+                <div class="cin-form-grid">
+                    <div class="form-group"><label for="nom">Nom</label><input type="text" id="nom" name="nom"></div>
+                    <div class="form-group"><label for="prenoms">Prénoms</label><input type="text" id="prenoms" name="prenoms"></div>
+                    <div class="form-group"><label for="date_naissance">Date de naissance</label><input type="text" id="date_naissance" name="date_naissance"></div>
+                    <div class="form-group"><label for="lieu_naissance">Lieu de naissance</label><input type="text" id="lieu_naissance" name="lieu_naissance"></div>
+                    <div class="form-group"><label for="sexe">Sexe</label><input type="text" id="sexe" name="sexe"></div>
+                    <div class="form-group"><label for="nationalite">Nationalité</label><input type="text" id="nationalite" name="nationalite"></div>
+                    <div class="form-group"><label for="profession">Profession</label><input type="text" id="profession" name="profession"></div>
+                    <div class="form-group"><label for="domicile">Domicile</label><input type="text" id="domicile" name="domicile"></div>
+                    <div class="form-group"><label for="numero_cin">Numéro CIN</label><input type="text" id="numero_cin" name="numero_cin"></div>
+                    <div class="form-group"><label for="date_delivrance">Date de délivrance</label><input type="text" id="date_delivrance" name="date_delivrance"></div>
+                    <div class="form-group"><label for="lieu_delivrance">Lieu de délivrance</label><input type="text" id="lieu_delivrance" name="lieu_delivrance"></div>
+                    <div class="form-group"><label for="nom_pere">Nom du père</label><input type="text" id="nom_pere" name="nom_pere"></div>
+                    <div class="form-group"><label for="nom_mere">Nom de la mère</label><input type="text" id="nom_mere" name="nom_mere"></div>
+                </div>
+
+                <div class="result-actions">
+                    <button type="button" class="secondary-button" id="copyCinBtn"><svg class="icon icon-sm"><use href="#i-copy"/></svg> <span id="copyCinLabel">Copier les données</span></button>
+                    <button type="button" class="secondary-button" id="downloadCinBtn"><svg class="icon icon-sm"><use href="#i-download"/></svg> Télécharger en TXT</button>
+                    <button type="button" class="audio-button" id="validateCinBtn"><svg class="icon icon-sm"><use href="#i-check"/></svg> Valider les informations</button>
+                </div>
+            </section>
+        </main>
+
+        <footer>
+            <p>SmartSummarizer AI · Résumé et extraction CIN propulsés par Python et l'IA Groq</p>
+        </footer>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/cin.js') }}"></script>
+</body>
+</html>
