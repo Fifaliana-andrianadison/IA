@@ -79,18 +79,18 @@ Dans le fichier `.env` :
 ```ini
 SUMMARIZER_PROVIDER=groq
 GROQ_API_KEY=gsk_votre_cle_ici
-GROQ_MODEL=llama-3.3-70b-versatile
+GROQ_MODEL=qwen/qwen3.8-27b
 ```
 
 Le résumé est alors calculé sur les serveurs Groq : **aucun modèle de 3 Go à charger en RAM**, génération en quelques secondes. La clé est gratuite (avec limites de débit) sur https://console.groq.com/keys.
 
 - `SUMMARIZER_PROVIDER=auto` (défaut) : Groq est utilisé dès que `GROQ_API_KEY` est renseignée, sinon le modèle local prend le relais.
 - `SUMMARIZER_PROVIDER=local` : force le mode Hugging Face même si une clé est présente.
-- Modèles Groq possibles : `llama-3.3-70b-versatile`, `llama-3.1-8b-instant` (plus rapide), `qwen/qwen3-32b`, `openai/gpt-oss-120b`.
+- Modèles Groq possibles : `qwen/qwen3.8-27b` (défaut), `allam-2-7b`, `openai/gpt-oss-120b`, `openai/gpt-oss-20b`. Attention : les modèles `gpt-oss` « réfléchissent » avant de répondre et peuvent renvoyer un résumé vide si `SUMMARIZER_MAX_NEW_TOKENS` est trop bas.
 
 ## Modèles utilisés
 
-- Résumé (Groq) : `GROQ_MODEL` — `llama-3.3-70b-versatile` par défaut
+- Résumé (Groq) : `GROQ_MODEL` — `qwen/qwen3.8-27b` par défaut
 - Résumé (local) : `Qwen/Qwen2.5-1.5B-Instruct` (`SUMMARIZER_MODEL`)
 - Voix française : `facebook/mms-tts-fra`
 - Extraction CIN (vision + OCR) : `CIN_GROQ_MODEL` — `qwen/qwen3.8-27b` par défaut (multimodal Groq)

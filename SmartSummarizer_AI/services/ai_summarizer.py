@@ -29,7 +29,7 @@ MODEL_NAME = os.getenv("SUMMARIZER_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
 # "local" : force Transformers en local (CPU/GPU), même si une clé est présente.
 PROVIDER = os.getenv("SUMMARIZER_PROVIDER", "auto").strip().lower()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "").strip()
-GROQ_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+GROQ_MODEL = os.getenv("GROQ_MODEL", "qwen/qwen3.8-27b")
 
 # Modèle de chat de secours (format Qwen / ChatML). Certains caches ne
 # contiennent que les poids du modèle et `config.json` : le tokenizer est
